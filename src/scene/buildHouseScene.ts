@@ -529,12 +529,11 @@ export function buildKeralaHouseScene(
   addWall(-8.1, -3.4, -7.75, -3.4, WALL_H);
   addWall(-6.65, -3.4, -3.7, -3.4, WALL_H);
 
-  // Kitchen walls
+  // Kitchen walls (with open doorway at NW of Dining Area leading into Kitchen)
   addWall(-10.0, -3.4, -8.1, -3.4, WALL_H);
   addWallWithOpenings(-10.0, -3.4, -10.0, 1.4, [{ tStart: 0.25, tEnd: 1.1, sillH: 0, headH: 2.25 }]);
   addWall(-6.5, -1.35, -6.5, 1.4, 2.35, THIN_T); // Kitchen partial partition
-  addWall(-3.7, -3.4, -3.7, -2.5, WALL_H);
-  addWall(-3.7, 0.35, -3.7, 1.4, WALL_H);
+  addWallWithOpenings(-3.7, -3.4, -3.7, 1.4, [{ tStart: 0.15, tEnd: 1.25, sillH: 0, headH: 2.25 }]);
   addWall(-10.0, 1.4, -2.9, 1.4, WALL_H);
 
   // Bedroom walls
@@ -553,7 +552,10 @@ export function buildKeralaHouseScene(
   addWall(2.5, -6.0, 2.5, -3.4, WALL_H);
   addWallWithOpenings(-1.1, -3.4, 2.5, -3.4, [{ tStart: 1.85, tEnd: 2.6, sillH: 0, headH: 2.25 }]);
 
-  // Open wall beams (#4, #5, and Open Arch)
+  // Solid interior partition wall between Dining Area & Side Room (door at NE end)
+  addWallWithOpenings(-1.1, -3.4, -1.1, 1.4, [{ tStart: 0.15, tEnd: 1.05, sillH: 0, headH: 2.25 }]);
+
+  // Open arch beam between Dining Area & Entrance Room
   const beamLineMat = trackMat(new THREE.LineDashedMaterial({ color: '#0e5774', dashSize: 0.18, gapSize: 0.12 }));
   const addOpenBeam = (x1: number, z1: number, x2: number, z2: number) => {
     addWall(x1, z1, x2, z2, 0.48, 0.2, WALL_TOP - 0.48);
@@ -563,8 +565,6 @@ export function buildKeralaHouseScene(
     planOverlayObjects.push(line);
     scene.add(line);
   };
-  addOpenBeam(-3.7, -2.5, -3.7, 0.35);
-  addOpenBeam(-1.1, -3.4, -1.1, 1.4);
   addOpenBeam(-2.9, 1.4, -1.1, 1.4);
 
   // Side Room / Entrance wall (#2) & Entrance South wall (#1)
@@ -574,11 +574,14 @@ export function buildKeralaHouseScene(
     { tStart: 3.8, tEnd: 4.7, sillH: 0, headH: 2.25 },
   ]);
 
-  // Back Room & Big Room walls
+  // Back Room & Big Room walls (including door at NW end connecting Side Room to Big Room)
   addWallWithOpenings(2.5, -6.0, 9.5, -6.0, [{ tStart: 2.7, tEnd: 4.3, sillH: 0.9, headH: 2.25 }]);
   addWall(9.5, -6.0, 9.5, -3.4, WALL_H);
   addWallWithOpenings(2.5, -3.4, 9.5, -3.4, [{ tStart: 3.0, tEnd: 3.95, sillH: 0, headH: 2.25 }]);
-  addWallWithOpenings(2.5, -3.4, 2.5, 6.0, [{ tStart: 7.9, tEnd: 8.8, sillH: 0, headH: 2.25 }]);
+  addWallWithOpenings(2.5, -3.4, 2.5, 6.0, [
+    { tStart: 0.15, tEnd: 1.05, sillH: 0, headH: 2.25 },
+    { tStart: 7.9, tEnd: 8.8, sillH: 0, headH: 2.25 },
+  ]);
   addWallWithOpenings(2.5, 6.0, 9.5, 6.0, [{ tStart: 2.8, tEnd: 4.4, sillH: 0.9, headH: 2.25 }]);
   addWallWithOpenings(9.5, -3.4, 9.5, 6.0, [
     { tStart: 0.3, tEnd: 1.15, sillH: 0, headH: 2.25 },
@@ -943,46 +946,285 @@ export function buildKeralaHouseScene(
   dishGroup.position.set(10.2, 3.32, -1.65);
   roofGroup.add(dishGroup);
 
-  // Rear Narrow Veranda Sheet Roof + Support Posts (North side)
-  const verandaRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(20.1, 0.06, 1.45)), sheetRoofMat);
-  verandaRoof.position.set(-0.05, 2.95, -6.72);
-  verandaRoof.rotation.x = -0.18;
-  verandaRoof.castShadow = true;
-  roofGroup.add(verandaRoof);
+  // Front East-Facing V-Shaped (Pitched/Gabled) Car Shed in front-left courtyard (matching site photo!)
+  const csX0 = -11.5;
+  const csX1 = -6.0;
+  const csXMid = (csX0 + csX1) / 2; // -8.75
+  const csZ0 = 7.05;
+  const csZ1 = 12.25;
+  const csZMid = (csZ0 + csZ1) / 2; // 9.65
+  const csEaveY = 2.46;
+  const csRidgeY = 3.22;
 
-  for (const px of [-9.8, -5.8, -1.8, 2.2, 6.0, 9.6]) {
-    const post = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 2.85, 8)), ironGrillMat);
-    post.position.set(px, 1.425, -7.25);
+  const csNW = new THREE.Vector3(csX0, csEaveY, csZ0);
+  const csSW = new THREE.Vector3(csX0, csEaveY, csZ1);
+  const csNE = new THREE.Vector3(csX1, csEaveY, csZ0);
+  const csSE = new THREE.Vector3(csX1, csEaveY, csZ1);
+  const csRW = new THREE.Vector3(csX0, csRidgeY, csZMid);
+  const csRE = new THREE.Vector3(csX1, csRidgeY, csZMid);
+
+  const carShedRoof = buildRoofSlopeMesh(
+    [
+      // North slope (adjacent to Bedroom front)
+      [csNW, csNE, csRE],
+      [csNW, csRE, csRW],
+      // South slope
+      [csSE, csSW, csRW],
+      [csSE, csRW, csRE],
+    ],
+    sheetRoofMat,
+    0.55,
+    trackGeo,
+  );
+  roofGroup.add(carShedRoof);
+
+  // Ridge cap running East–West along car shed apex
+  addRidgeBeam(csRW, csRE, 0.08);
+
+  // Steel pipe support posts & East-facing gable trusses for front car shed
+  const steelPipeMat = trackMat(new THREE.MeshStandardMaterial({ color: '#58636b', roughness: 0.45, metalness: 0.65 }));
+  const csPostPositions: Array<[number, number]> = [
+    [csX0 + 0.25, csZ0 + 0.25],
+    [csX1 - 0.25, csZ0 + 0.25],
+    [csX0 + 0.25, csZ1 - 0.25],
+    [csX1 - 0.25, csZ1 - 0.25],
+  ];
+  for (const [px, pz] of csPostPositions) {
+    const post = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.055, csEaveY, 10)), steelPipeMat);
+    post.position.set(px, csEaveY / 2, pz);
     post.castShadow = true;
     scene.add(post);
+
+    const footing = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.14, 0.24)), plinthMat);
+    footing.position.set(px, 0.07, pz);
+    scene.add(footing);
   }
 
-  // Left-side Carport Lean-To Shed (visible on far left of photo!)
-  const carportRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.35, 0.07, 7.8)), sheetRoofMat);
-  carportRoof.position.set(-12.15, 2.82, 2.5);
-  carportRoof.rotation.z = 0.2;
-  carportRoof.castShadow = true;
-  roofGroup.add(carportRoof);
+  // Steel truss purlins, rafters & cross-tie beams beneath East-facing pitched car shed
+  const csHalfSpan = (csZ1 - csZ0) / 2;
+  const csRise = csRidgeY - csEaveY;
+  const csRafterLen = Math.hypot(csHalfSpan - 0.2, csRise);
+  const csPitch = Math.atan2(csRise, csHalfSpan - 0.2);
 
-  // White scalloped fascia along front edge of carport (matching photo)
-  const carportFascia = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.35, 0.16, 0.04)), gableOrnamentMat);
-  carportFascia.position.set(-12.15, 2.74, 6.4);
-  carportFascia.rotation.z = 0.2;
-  roofGroup.add(carportFascia);
+  for (const tx of [csX0 + 0.25, csXMid, csX1 - 0.25]) {
+    const tie = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.05, 0.05, csZ1 - csZ0 - 0.4)), steelPipeMat);
+    tie.position.set(tx, csEaveY - 0.03, csZMid);
+    roofGroup.add(tie);
 
-  for (const cz of [6.15, 2.2, -1.2]) {
-    const cPost = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 2.38, 10)), ironGrillMat);
-    cPost.position.set(-14.1, 1.19, cz);
-    cPost.castShadow = true;
-    scene.add(cPost);
+    const kingPost = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, csRise, 0.04)), steelPipeMat);
+    kingPost.position.set(tx, (csEaveY + csRidgeY) / 2, csZMid);
+    roofGroup.add(kingPost);
+
+    // Sloped North & South truss rafters
+    const nRafter = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.045, 0.045, csRafterLen)), steelPipeMat);
+    nRafter.position.set(tx, (csEaveY + csRidgeY) / 2 - 0.02, (csZ0 + 0.2 + csZMid) / 2);
+    nRafter.rotation.x = -csPitch;
+    roofGroup.add(nRafter);
+
+    const sRafter = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.045, 0.045, csRafterLen)), steelPipeMat);
+    sRafter.position.set(tx, (csEaveY + csRidgeY) / 2 - 0.02, (csZMid + csZ1 - 0.2) / 2);
+    sRafter.rotation.x = csPitch;
+    roofGroup.add(sRafter);
+  }
+  for (const ez of [csZ0 + 0.25, csZ1 - 0.25]) {
+    const eaveBeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(csX1 - csX0, 0.06, 0.06)), steelPipeMat);
+    eaveBeam.position.set(csXMid, csEaveY - 0.03, ez);
+    roofGroup.add(eaveBeam);
   }
 
-  // Detached North Outbuilding Sloped Roof
-  const outRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.5, 0.08, 2.65)), sheetRoofMat);
-  outRoof.position.set(-3.5, 2.72, -9.2);
-  outRoof.rotation.x = -0.12;
-  outRoof.castShadow = true;
-  roofGroup.add(outRoof);
+  // White scalloped decorative fascia along the East & West V-shaped gable bargeboards (exact match to photo!)
+  const gableEdgeLen = Math.hypot(csHalfSpan, csRise);
+  const gablePitch = Math.atan2(csRise, csHalfSpan);
+  for (const [fx, sign] of [
+    [csX1, 1],
+    [csX0, -1],
+  ] as const) {
+    // North half of V-gable (rises from csZ0 to csZMid)
+    const nBarge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.03, 0.11, gableEdgeLen)), gableOrnamentMat);
+    nBarge.position.set(fx + sign * 0.01, (csEaveY + csRidgeY) / 2 - 0.04, (csZ0 + csZMid) / 2);
+    nBarge.rotation.x = -gablePitch;
+    roofGroup.add(nBarge);
+
+    // South half of V-gable (descends from csZMid to csZ1)
+    const sBarge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.03, 0.11, gableEdgeLen)), gableOrnamentMat);
+    sBarge.position.set(fx + sign * 0.01, (csEaveY + csRidgeY) / 2 - 0.04, (csZMid + csZ1) / 2);
+    sBarge.rotation.x = gablePitch;
+    roofGroup.add(sBarge);
+
+    // Scalloped teeth following the V-shaped gable slopes
+    for (let i = 1; i <= 18; i++) {
+      const u = i / 19; // 0..1 across full North->South span
+      const z = csZ0 + u * (csZ1 - csZ0);
+      const ySlope = csRidgeY - Math.abs(u - 0.5) * 2 * csRise;
+      const tooth = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.065, 0.12, 4)), gableOrnamentMat);
+      tooth.rotation.x = Math.PI;
+      tooth.position.set(fx + sign * 0.01, ySlope - 0.14, z);
+      roofGroup.add(tooth);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 6B. BLACK MAHINDRA XUV 3XO PARKED INSIDE FRONT CAR SHED (FACING EAST)
+  // --------------------------------------------------------------------------
+  const suvGroup = new THREE.Group();
+  suvGroup.position.set(csXMid + 0.35, 0, csZMid + 0.1);
+  suvGroup.rotation.y = Math.PI / 2 - 0.04; // Parked facing East (+X) out of the shed into the courtyard
+
+  const suvBodyMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: '#111418',
+      roughness: 0.24,
+      metalness: 0.65,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.12,
+    }),
+  );
+  const suvCladdingMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#1e2226', roughness: 0.78, metalness: 0.08 }),
+  );
+  const suvGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: '#0d151c',
+      roughness: 0.08,
+      metalness: 0.25,
+      clearcoat: 1.0,
+    }),
+  );
+  const suvTrimSilverMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.35, metalness: 0.75 }),
+  );
+  const tireMat = trackMat(new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.88 }));
+  const alloyMat = trackMat(new THREE.MeshStandardMaterial({ color: '#c4cbd4', roughness: 0.28, metalness: 0.82 }));
+  const drlMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#f0f8ff', emissive: '#dbeafe', emissiveIntensity: 0.55 }),
+  );
+  const tailBarMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#991b1b', emissive: '#dc2626', emissiveIntensity: 0.45 }),
+  );
+
+  // Side-profile sculpted SUV body silhouette (XUV 3XO compact upright proportions: ~4.0m long x 1.82m wide)
+  const suvShape = new THREE.Shape();
+  suvShape.moveTo(-1.95, 0.28);
+  suvShape.lineTo(1.92, 0.28); // lower sill
+  suvShape.lineTo(1.98, 0.58); // front bumper
+  suvShape.lineTo(1.88, 0.92); // upright nose
+  suvShape.lineTo(1.12, 1.04); // hood
+  suvShape.lineTo(0.52, 1.54); // raked windshield
+  suvShape.lineTo(-1.42, 1.54); // flat compact SUV roof
+  suvShape.lineTo(-1.82, 1.05); // crisp rear hatch
+  suvShape.lineTo(-1.96, 0.62); // rear bumper
+  suvShape.closePath();
+
+  const bodyExtrude = new THREE.ExtrudeGeometry(suvShape, {
+    depth: 1.72,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.05,
+    bevelSegments: 2,
+  });
+  bodyExtrude.center();
+  // Rotate so length (+X in shape) aligns with +Z (facing South out of car shed)
+  const suvBodyMesh = new THREE.Mesh(trackGeo(bodyExtrude), suvBodyMat);
+  suvBodyMesh.rotation.y = -Math.PI / 2;
+  suvBodyMesh.position.set(0, 0.92, 0);
+  suvBodyMesh.castShadow = true;
+  suvBodyMesh.receiveShadow = true;
+  suvGroup.add(suvBodyMesh);
+
+  // Cabin greenhouse glass wrap (proud of 1.84m beveled body width so side windows stay crisp)
+  const cabinGlass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.86, 0.36, 1.84)), suvGlassMat);
+  cabinGlass.position.set(0, 1.32, -0.44);
+  suvGroup.add(cabinGlass);
+
+  // Front windshield angled glass
+  const windshield = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.56, 0.05, 0.72)), suvGlassMat);
+  windshield.position.set(0, 1.33, 0.84);
+  windshield.rotation.x = 0.66;
+  suvGroup.add(windshield);
+
+  // Lower black bumper cladding & front/rear silver skid plates
+  const frontBumper = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.78, 0.24, 0.16)), suvCladdingMat);
+  frontBumper.position.set(0, 0.38, 1.98);
+  suvGroup.add(frontBumper);
+  const frontSkid = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.05, 0.11, 0.08)), suvTrimSilverMat);
+  frontSkid.position.set(0, 0.32, 2.05);
+  suvGroup.add(frontSkid);
+
+  // Signature XUV 3XO front gloss-black grille & C-shaped LED DRLs
+  const frontGrille = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.02, 0.22, 0.06)), suvCladdingMat);
+  frontGrille.position.set(0, 0.78, 2.02);
+  suvGroup.add(frontGrille);
+  for (const sx of [-0.66, 0.66]) {
+    const drl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.16, 0.06)), drlMat);
+    drl.position.set(sx, 0.8, 2.02);
+    suvGroup.add(drl);
+  }
+
+  // Rear connected infinity LED tail-light bar + KL 17 Z 1258 plate
+  const rearBar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.52, 0.08, 0.05)), tailBarMat);
+  rearBar.position.set(0, 0.94, -2.01);
+  suvGroup.add(rearBar);
+
+  const plateMesh = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.46, 0.11, 0.03)),
+    trackMat(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 })),
+  );
+  plateMesh.position.set(0, 0.56, 2.06);
+  suvGroup.add(plateMesh);
+
+  // Roof rails & subtle rear spoiler
+  for (const rx of [-0.62, 0.62]) {
+    const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.05, 0.05, 1.55)), suvTrimSilverMat);
+    rail.position.set(rx, 1.59, -0.35);
+    suvGroup.add(rail);
+  }
+  const spoiler = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.48, 0.07, 0.22)), suvBodyMat);
+  spoiler.position.set(0, 1.55, -1.48);
+  suvGroup.add(spoiler);
+
+  // Side wing mirrors
+  for (const mx of [-0.94, 0.94]) {
+    const mirror = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 0.1, 0.14)), suvBodyMat);
+    mirror.position.set(mx, 1.06, 0.55);
+    suvGroup.add(mirror);
+  }
+
+  // 4 Multi-part SUV alloy wheels grounded flush on y = 0
+  const wheelR = 0.34;
+  const wheelW = 0.22;
+  const wheelPositions: Array<[number, number]> = [
+    [-0.84, 1.24],
+    [0.84, 1.24],
+    [-0.84, -1.24],
+    [0.84, -1.24],
+  ];
+  for (const [wx, wz] of wheelPositions) {
+    const wheel = new THREE.Group();
+    wheel.position.set(wx, wheelR, wz);
+
+    const tire = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(wheelR, wheelR, wheelW, 20)), tireMat);
+    tire.rotation.z = Math.PI / 2;
+    tire.castShadow = true;
+    wheel.add(tire);
+
+    const rim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.22, wheelW + 0.02, 12)), alloyMat);
+    rim.rotation.z = Math.PI / 2;
+    wheel.add(rim);
+
+    const hub = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.06, wheelW + 0.03, 10)), suvBodyMat);
+    hub.rotation.z = Math.PI / 2;
+    wheel.add(hub);
+
+    // Wheel arch cladding ring
+    const arch = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.39, 0.045, 6, 12, Math.PI)), suvCladdingMat);
+    arch.rotation.y = Math.PI / 2;
+    arch.position.x = wx > 0 ? 0.04 : -0.04;
+    wheel.add(arch);
+
+    suvGroup.add(wheel);
+  }
+
+  scene.add(suvGroup);
 
   // --------------------------------------------------------------------------
   // 7. CLICKABLE ROOM FLOORS, ZONE PLATES, FLOOR LABELS & R3 CALLOUT DISCS

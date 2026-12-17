@@ -220,17 +220,17 @@ export const ROOMS_DATA: RoomData[] = [
     roofType: 'wooden',
     rects: [{ x: -3.7, z: -3.4, w: 2.6, d: 4.8 }],
     labelPos: [-2.4, -1.6],
-    doorsCount: 1,
+    doorsCount: 2,
     windowsCount: 0,
     openingsSummary: [
       '1 Interior door on North wall to Lobby (swings South into Dining)',
-      '1 Open wall West into Kitchen (Gas stove bay)',
-      '1 Open wall East into Side Room',
+      '1 Interior door at North-East end to Side Room (swings East into Side Room)',
+      '1 Open doorway (no door) at North-West end into Kitchen',
       '1 Open arch South into Entrance Room',
     ],
     structuralNotes: [
-      'Open central gathering bay framed by wooden roof/ceiling structure.',
-      'Attic ladder relocated to the west side against the Kitchen stub wall per Revision R3.',
+      'Enclosed on the east by a solid interior partition wall with a north-east doorway to Side Room.',
+      'Attic ladder sits against the solid west partition wall south of the north-west Kitchen open doorway.',
       'Solid wall and doorway separating Dining from Lobby preserved as drawn.',
     ],
     revisionIds: [4, 5, 6],
@@ -248,12 +248,12 @@ export const ROOMS_DATA: RoomData[] = [
     openingsSummary: [
       '1 Exterior door at North-West corner (swings outward West)',
       '1 Open passage (no door) on North wall into Store Room',
-      '1 Open wall on East boundary into Dining Area',
+      '1 Open doorway at North-East corner into Dining Area (NW of Dining)',
     ],
     structuralNotes: [
       'Split into Chimney bay (west) and Gas Stove counter bay (east) by a partial interior partition.',
       'Gas stove counter backs against the solid Bedroom north wall.',
-      'Left unhatched in Drawing A-01 roof legend; covered beneath the main west hipped slope.',
+      'Connects to Dining Area via the north-west open doorway.',
     ],
     revisionIds: [3, 4],
   },
@@ -264,30 +264,32 @@ export const ROOMS_DATA: RoomData[] = [
     roofType: 'wooden',
     rects: [{ x: -1.1, z: -3.4, w: 3.6, d: 4.8 }],
     labelPos: [0.7, -1.0],
-    doorsCount: 2,
+    doorsCount: 4,
     windowsCount: 0,
     openingsSummary: [
       '1 Interior door on South wall to Entrance Room (east of centre, swings North)',
       '1 Interior door on North wall from WC Basin / Toilet threshold (swings South)',
-      '1 Open wall on West boundary to Dining Area',
+      '1 Interior door at North-West corner from Dining Area (on solid partition wall)',
+      '1 Interior door at North end of East wall connecting to Big Room (NW of Big Room)',
     ],
     structuralNotes: [
-      'Wooden ceiling room seamlessly open to Dining on the west side.',
-      'East wall shared with Big Room remains solid throughout.',
+      'Wooden ceiling room enclosed on the west by a solid partition wall with a north-east Dining doorway.',
+      'Direct doorway at the north end connects Side Room into the north-west corner of Big Room.',
     ],
     revisionIds: [2, 5],
   },
   {
     id: 'big-room',
     name: 'Big Room',
-    drawingTag: '(3 doors) · (Concrete roof)',
+    drawingTag: '(Concrete roof)',
     roofType: 'concrete',
     rects: [{ x: 2.5, z: -3.4, w: 7.0, d: 9.4 }],
     labelPos: [6.0, 1.3],
-    doorsCount: 3,
+    doorsCount: 4,
     windowsCount: 2,
     openingsSummary: [
       '1 Interior door North to Back Room (swings South into Big Room)',
+      '1 Interior door North-West to Side Room (swings East into Big Room)',
       '1 Interior door West to Entrance Room (swings East into Big Room)',
       '1 Interior door East to Old Toilet / Store (swings West into Big Room)',
       '1 Wide 3-bay grilled maroon timber window on South front facade',
@@ -331,11 +333,11 @@ export const ROOMS_DATA: RoomData[] = [
     openingsSummary: [
       '1 Interior door on East wall to Entrance Room (swings West into Bedroom)',
       '1 2-bay grilled maroon timber window on South front facade',
-      '1 Grilled timber window on West facade (under side carport shed)',
+      '1 Grilled timber window on West exterior facade',
     ],
     structuralNotes: [
       'South-west corner bedroom marked (Concrete roof) in Drawing A-01.',
-      'Visible on the left side of the site photo next to the sheet-metal carport lean-to.',
+      'Visible on the left side of the site photo adjacent to the front V-shaped car shed.',
     ],
     revisionIds: [],
   },
@@ -350,7 +352,7 @@ export const ROOMS_DATA: RoomData[] = [
     windowsCount: 1,
     openingsSummary: [
       '0 Doors — open passage on South wall to Kitchen (#3)',
-      '1 Timber window on North wall facing Narrow Veranda',
+      '1 Timber window on North wall facing Rear Veranda',
     ],
     structuralNotes: [
       'West wall is set in from the Kitchen west line.',
@@ -368,7 +370,7 @@ export const ROOMS_DATA: RoomData[] = [
     doorsCount: 2,
     windowsCount: 0,
     openingsSummary: [
-      '1 Exterior Back door on North wall swinging North-East onto Narrow Veranda',
+      '1 Exterior Back door on North wall swinging North-East onto Rear Veranda',
       '1 Interior door on South wall to Dining (swings South)',
     ],
     structuralNotes: [
@@ -421,15 +423,15 @@ export const ROOMS_DATA: RoomData[] = [
   },
   {
     id: 'veranda-narrow',
-    name: 'Veranda (Narrow)',
-    drawingTag: 'SHEET ROOF',
-    roofType: 'asbestos',
+    name: 'Rear Veranda',
+    drawingTag: 'OPEN APRON',
+    roofType: 'unmarked',
     rects: [{ x: -10.0, z: -7.1, w: 19.9, d: 1.1 }],
     labelPos: [-6.8, -6.55],
     doorsCount: 0,
     windowsCount: 0,
-    openingsSummary: ['Open-sided covered rear passage along North facade'],
-    structuralNotes: ['Covered with sloped sheet roof running across the rear elevation.'],
+    openingsSummary: ['Open rear stone/plinth apron along North facade (rear metal-sheet shed removed)'],
+    structuralNotes: ['Rear metal-sheet lean-to shed removed cleanly; protected only by the main clay-tile north eave.'],
     revisionIds: [],
   },
   {
@@ -484,6 +486,8 @@ export const DOORS: DoorSpec[] = [
   { id: 'd-big-old-toilet', x1: 9.5, z1: -3.1, x2: 9.5, z2: -2.25, hingeAt: 'start', swingDir: 1, label: 'Big Room / Old Toilet' },
   { id: 'd-side-wc', x1: 0.75, z1: -3.4, x2: 1.5, z2: -3.4, hingeAt: 'start', swingDir: 1, label: 'WC Basin / Side Room' },
   { id: 'd-lobby-dining', x1: -2.75, z1: -3.4, x2: -1.9, z2: -3.4, hingeAt: 'start', swingDir: 1, label: 'Lobby / Dining' },
+  { id: 'd-dining-side', x1: -1.1, z1: -3.25, x2: -1.1, z2: -2.35, hingeAt: 'start', swingDir: -1, label: 'Dining / Side Room (NE)' },
+  { id: 'd-side-big', x1: 2.5, z1: -3.25, x2: 2.5, z2: -2.35, hingeAt: 'start', swingDir: -1, label: 'Side Room / Big Room (NW)' },
   { id: 'd-lobby-back', x1: -2.55, z1: -6.0, x2: -1.7, z2: -6.0, hingeAt: 'end', swingDir: 1, isExterior: true, label: 'Lobby Back Door' },
   { id: 'd-kitchen-ext', x1: -10.0, z1: -3.15, x2: -10.0, z2: -2.3, hingeAt: 'start', swingDir: 1, isExterior: true, label: 'Kitchen Exterior Door' },
 ];
@@ -504,10 +508,10 @@ export const CAMERA_PRESETS: CameraPresetConfig[] = [
     label: 'Photo Match View',
     shortLabel: 'Photo Match',
     category: 'exterior',
-    // Eye-level perspective from South-East courtyard looking NW, matching site photograph
-    position: [15.8, 3.15, 14.8],
-    target: [-0.8, 2.05, 1.8],
-    fov: 40,
+    // Eye-level perspective from South-East courtyard looking NW, framing front car shed + XUV 3XO & Old Toilet
+    position: [17.2, 3.25, 16.2],
+    target: [-0.8, 2.0, 2.1],
+    fov: 45,
     recommendedRoofMode: 'full',
   },
   {
@@ -598,7 +602,7 @@ export const MODELING_ASSUMPTIONS: Array<{ area: string; note: string }> = [
   },
   {
     area: 'Roof Assembly Reconciliation',
-    note: 'The site photograph shows a continuous hipped Mangalore clay-tile roof with a projecting front gable canopy (mukhappu) over the main house, a flat moss-weathered concrete slab over Old Toilet (Store), and corrugated sheet roofing on the side shed and rear lean-to. Drawing A-01 ceiling/roof labels (Concrete, Wooden, Asbestos Sheet) are preserved underneath as inspectable zone plates in Translucent and Open Plan modes.',
+    note: 'The site photograph shows a continuous hipped Mangalore clay-tile roof with a projecting front gable canopy (mukhappu) over the main house, a flat moss-weathered concrete slab over Old Toilet (Store), and a pitched V-shaped corrugated sheet car shed in the front-left courtyard (with no side or rear metal-sheet sheds). Drawing A-01 ceiling/roof labels (Concrete, Wooden, Asbestos Sheet) are preserved underneath as inspectable zone plates in Translucent and Open Plan modes.',
   },
   {
     area: 'Plinth & Verandah Ledge',
@@ -606,10 +610,10 @@ export const MODELING_ASSUMPTIONS: Array<{ area: string; note: string }> = [
   },
   {
     area: 'Unseen West & North Elevations',
-    note: 'The rear (North) and outer West facades are not visible in the front-east photograph. Their wall plaster, dark plinth skirt, maroon-mahogany timber window frames, and rear sheet-roof veranda are modeled consistently with the visible South/East Kerala architecture and Drawing A-01 openings.',
+    note: 'The rear (North) and outer West facades are not visible in the front-east photograph. Their wall plaster, dark plinth skirt, and maroon-mahogany timber window frames are modeled consistently with the visible South/East Kerala architecture with no side or rear metal-sheet sheds.',
   },
   {
-    area: 'Left-Side Carport Lean-To',
-    note: 'The metal/asbestos sheet carport canopy with scalloped white fascia visible on the far left of the photograph is included as exterior site context outside the main Drawing A-01 wall enclosure.',
+    area: 'Front V-Shaped Car Shed & Vehicle',
+    note: 'An east-facing pitched V-shaped (gabled) corrugated sheet car shed with white scalloped gable bargeboard fascia sits in the front-left courtyard matching the reference photograph, sheltering a black Mahindra XUV 3XO compact SUV facing east.',
   },
 ];
