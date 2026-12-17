@@ -3,15 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Component, ErrorInfo, ReactNode, useMemo, useState } from 'react';
+import React, { Component, ErrorInfo, ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   ChevronDown,
   ChevronUp,
+  Compass,
   Eye,
   EyeOff,
   Layers,
   Moon,
+  Pause,
+  Play,
   SlidersHorizontal,
   Sun,
   Sunset,
@@ -20,11 +23,15 @@ import {
 import {
   CAMERA_PRESETS,
   CameraPresetId,
+  computeSolarState,
   DEFAULT_LOOK_TUNING,
+  LIGHTING_PRESET_MINUTES,
   LightingPreset,
   LookTuning,
   RoofMode,
   ROOMS_DATA,
+  SOLAR_TIME_MAX,
+  SOLAR_TIME_MIN,
 } from './data/floorPlan';
 import { KeralaHouseCanvas } from './components/KeralaHouseCanvas';
 import { ControlDrawer, DrawerTab } from './components/ControlDrawer';
@@ -81,7 +88,8 @@ export default function App() {
   const [activePreset, setActivePreset] = useState<CameraPresetId>('photo-match');
   const [presetNonce, setPresetNonce] = useState(0);
   const [roofMode, setRoofMode] = useState<RoofMode>('full');
-  const [lightingPreset, setLightingPreset] = useState<LightingPreset>('daylight');
+  const [timeMinutes, setTimeMinutes] = useState<number>(LIGHTING_PRESET_MINUTES.daylight);
+  const [solarPlaying, setSolarPlaying] = useState(false);
   const [tuning, setTuning] = useState<LookTuning>(DEFAULT_LOOK_TUNING);
 
   const [selectedRoomId, setSelectedRoomId] = useState<string>('entrance-room');
@@ -95,10 +103,42 @@ export default function App() {
   const [compareImageSrc, setCompareImageSrc] = useState<string | null>(BUNDLED_HOUSE_PHOTO);
   const [compareActive, setCompareActive] = useState(false);
 
+  const solarState = useMemo(() => computeSolarState(timeMinutes), [timeMinutes]);
+
+  const activeLightingShortcut: LightingPreset | null = useMemo(() => {
+    if (Math.abs(timeMinutes - LIGHTING_PRESET_MINUTES.daylight) <= 35) return 'daylight';
+    if (Math.abs(timeMinutes - LIGHTING_PRESET_MINUTES.golden) <= 35) return 'golden';
+    if (Math.abs(timeMinutes - LIGHTING_PRESET_MINUTES.dusk) <= 35) return 'dusk';
+    return null;
+  }, [timeMinutes]);
+
+  // Smooth sunrise-to-sunset animation loop when Play is active
+  useEffect(() => {
+    if (!solarPlaying) return undefined;
+    let rafId = 0;
+    let prev = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      setTimeMinutes((curr) => {
+        const next = curr + dt * 42; // ~19 seconds for full 05:30 AM -> 07:00 PM sweep
+        return next >= SOLAR_TIME_MAX ? SOLAR_TIME_MIN : next;
+      });
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [solarPlaying]);
+
   const activeRoomName = useMemo(() => {
     const id = hoveredRoomId ?? selectedRoomId;
     return ROOMS_DATA.find((r) => r.id === id)?.name ?? 'Entrance Room';
   }, [hoveredRoomId, selectedRoomId]);
+
+  const handleSelectLightingPreset = (preset: LightingPreset) => {
+    setSolarPlaying(false);
+    setTimeMinutes(LIGHTING_PRESET_MINUTES[preset]);
+  };
 
   const handleSelectPreset = (id: CameraPresetId) => {
     setActivePreset(id);
@@ -193,7 +233,7 @@ export default function App() {
               activePreset={activePreset}
               presetNonce={presetNonce}
               roofMode={roofMode}
-              lightingPreset={lightingPreset}
+              timeMinutes={timeMinutes}
               tuning={tuning}
               selectedRoomId={selectedRoomId}
               onSelectRoom={handleSelectRoomFromCanvas}
@@ -215,6 +255,11 @@ export default function App() {
             </div>
             <div className="text-[11px] text-slate-600 flex items-center gap-1.5">
               <span>Old Kerala Residence</span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                <Compass className="w-3 h-3 text-[#0e5774]" />
+                Front: North (+Z)
+              </span>
               {roofMode !== 'full' && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -225,7 +270,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* Roof Toggle + Lighting Atmosphere + Drawer Trigger */}
+        {/* Roof Toggle + Quick Solar Presets + Drawer Trigger */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           {/* 3-State Roof Toggle */}
           <div
@@ -256,10 +301,10 @@ export default function App() {
             ))}
           </div>
 
-          {/* Lighting / Atmosphere Presets */}
+          {/* Lighting / Atmosphere Quick Presets */}
           <div
             role="group"
-            aria-label="Lighting atmosphere"
+            aria-label="Solar time quick presets"
             className="bg-white/95 border border-[#0e5774]/20 rounded-md shadow-sm p-1 flex items-center gap-0.5"
           >
             {(
@@ -272,9 +317,9 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setLightingPreset(id)}
+                onClick={() => handleSelectLightingPreset(id)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
-                  lightingPreset === id
+                  activeLightingShortcut === id
                     ? 'bg-[#0e5774] text-white'
                     : 'text-slate-700 hover:bg-slate-100'
                 }`}
@@ -302,66 +347,127 @@ export default function App() {
       </header>
 
       {/* ================================================================== */}
-      {/* BOTTOM CAMERA PRESET DOCK (COLLAPSIBLE, NON-OBSTRUCTIVE)           */}
+      {/* BOTTOM SOLAR TIME CONTROL BAR + CAMERA PRESET DOCK                 */}
       {/* ================================================================== */}
-      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center max-w-[96vw]">
-        <button
-          type="button"
-          onClick={() => setCameraBarCollapsed((c) => !c)}
-          className="mb-1 inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-[#0e5774] bg-white/95 border border-[#0e5774]/20 rounded-t-md shadow-xs hover:bg-white transition-colors cursor-pointer whitespace-nowrap"
-        >
-          {cameraBarCollapsed ? (
-            <ChevronUp className="w-3.5 h-3.5" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5" />
-          )}
-          <span>{cameraBarCollapsed ? 'Show Camera Views' : 'Hide Camera Views'}</span>
-        </button>
+      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[min(96vw,740px)]">
+        {/* Solar Time & Live Clock Bar */}
+        <div className="w-full bg-white/95 border border-[#0e5774]/25 rounded-lg shadow-md px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSolarPlaying((p) => !p)}
+                aria-label={solarPlaying ? 'Pause solar animation' : 'Play solar day cycle'}
+                title={solarPlaying ? 'Pause solar cycle' : 'Play sunrise to sunset'}
+                className="w-7 h-7 rounded bg-[#0e5774] hover:bg-[#0b465e] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                {solarPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+              </button>
 
-        {!cameraBarCollapsed && (
-          <div className="bg-white/95 border border-[#0e5774]/20 rounded-lg shadow-md px-2.5 py-2 flex flex-wrap items-center justify-center gap-2">
-            {/* Exterior & Plan Views */}
-            <div className="flex items-center gap-1">
-              {exteriorPresets.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(p.id)}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
-                    activePreset === p.id
-                      ? 'bg-[#0e5774] text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {p.shortLabel}
-                </button>
-              ))}
+              <div className="flex items-baseline gap-2">
+                <span className="tabular-nums text-sm sm:text-base font-bold text-slate-900">
+                  {solarState.clockText}
+                </span>
+                <span className="text-xs font-semibold text-[#0e5774] bg-[#0e5774]/10 px-2 py-0.5 rounded">
+                  {solarState.phase}
+                </span>
+              </div>
             </div>
 
-            <div className="hidden sm:block h-5 w-px bg-slate-200" aria-hidden="true" />
-
-            {/* Room Focus Views */}
-            <div className="flex flex-wrap items-center justify-center gap-1">
-              <span className="text-[11px] font-medium text-slate-400 mr-0.5 hidden md:inline">
-                Rooms:
+            <div className="flex items-center gap-3 text-[11px] text-slate-600 tabular-nums">
+              <span className="hidden sm:inline">
+                Sun Elev {solarState.elevationDeg}° · Az {solarState.azimuthDeg}°
               </span>
-              {roomPresets.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(p.id)}
-                  className={`px-2 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
-                    activePreset === p.id
-                      ? 'bg-[#0e5774] text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  {p.shortLabel}
-                </button>
-              ))}
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                <Compass className="w-3.5 h-3.5 text-[#0e5774]" />
+                <span>N (+Z) Front</span>
+              </span>
             </div>
           </div>
-        )}
+
+          <div className="flex items-center gap-2.5">
+            <span className="text-[10px] font-medium text-slate-500 tabular-nums whitespace-nowrap hidden sm:inline">
+              05:30 AM
+            </span>
+            <input
+              type="range"
+              aria-label="Simulate solar time from 05:30 AM to 07:00 PM"
+              min={SOLAR_TIME_MIN}
+              max={SOLAR_TIME_MAX}
+              step={1}
+              value={Math.round(timeMinutes)}
+              onChange={(e) => {
+                setSolarPlaying(false);
+                setTimeMinutes(Number(e.target.value));
+              }}
+              className="w-full arch-slider cursor-pointer"
+            />
+            <span className="text-[10px] font-medium text-slate-500 tabular-nums whitespace-nowrap hidden sm:inline">
+              07:00 PM
+            </span>
+          </div>
+        </div>
+
+        {/* Collapsible Camera Preset Strip */}
+        <div className="flex flex-col items-center w-full">
+          <button
+            type="button"
+            onClick={() => setCameraBarCollapsed((c) => !c)}
+            className="inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-medium text-[#0e5774] bg-white/95 border border-[#0e5774]/20 rounded-md shadow-xs hover:bg-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {cameraBarCollapsed ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+            <span>{cameraBarCollapsed ? 'Show Camera Views' : 'Hide Camera Views'}</span>
+          </button>
+
+          {!cameraBarCollapsed && (
+            <div className="mt-1 bg-white/95 border border-[#0e5774]/20 rounded-lg shadow-md px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-2 w-full">
+              {/* Exterior & Plan Views */}
+              <div className="flex items-center gap-1">
+                {exteriorPresets.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(p.id)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                      activePreset === p.id
+                        ? 'bg-[#0e5774] text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {p.shortLabel}
+                  </button>
+                ))}
+              </div>
+
+              <div className="hidden sm:block h-4 w-px bg-slate-200" aria-hidden="true" />
+
+              {/* Room Focus Views */}
+              <div className="flex flex-wrap items-center justify-center gap-1">
+                <span className="text-[11px] font-medium text-slate-400 mr-0.5 hidden md:inline">
+                  Rooms:
+                </span>
+                {roomPresets.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(p.id)}
+                    className={`px-2 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                      activePreset === p.id
+                        ? 'bg-[#0e5774] text-white'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    {p.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ================================================================== */}

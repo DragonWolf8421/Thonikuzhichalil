@@ -1,6 +1,123 @@
 export type RoofZoneType = 'concrete' | 'wooden' | 'asbestos' | 'unmarked';
 export type RoofMode = 'full' | 'translucent' | 'open';
 export type LightingPreset = 'daylight' | 'golden' | 'dusk';
+export type SolarPhase =
+  | 'Dawn'
+  | 'Morning'
+  | 'Late Morning'
+  | 'Solar Noon'
+  | 'Afternoon'
+  | 'Golden Hour'
+  | 'Dusk / Evening';
+
+export const SOLAR_TIME_MIN = 330; // 05:30 AM
+export const SOLAR_TIME_MAX = 1140; // 07:00 PM
+export const LIGHTING_PRESET_MINUTES: Record<LightingPreset, number> = {
+  daylight: 620, // 10:20 AM
+  golden: 1055, // 05:35 PM
+  dusk: 1120, // 06:40 PM
+};
+
+export interface SolarState {
+  minutes: number;
+  clockText: string;
+  phase: SolarPhase;
+  elevationDeg: number;
+  azimuthDeg: number; // 0 = North (+Z), 90 = East (-X), 180 = South (-Z), 270 = West (+X)
+  sunPosition: [number, number, number];
+  sunDirection: [number, number, number];
+  daylightFactor: number;
+  warmthFactor: number;
+  eveningFactor: number;
+}
+
+export function formatClockTime(totalMinutes: number): string {
+  const clamped = Math.max(SOLAR_TIME_MIN, Math.min(SOLAR_TIME_MAX, Math.round(totalMinutes)));
+  const h24 = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+export function getSolarPhase(minutes: number): SolarPhase {
+  if (minutes < 395) return 'Dawn';
+  if (minutes < 570) return 'Morning';
+  if (minutes < 690) return 'Late Morning';
+  if (minutes < 810) return 'Solar Noon';
+  if (minutes < 990) return 'Afternoon';
+  if (minutes < 1105) return 'Golden Hour';
+  return 'Dusk / Evening';
+}
+
+/**
+ * Computes realistic Kerala (~10.5 deg N) sun vector for a North-facing house (+Z = North).
+ * Compass axes in right-handed Three.js space (+Y up):
+ *   North = +Z, East = -X, South = -Z, West = +X.
+ */
+export function computeSolarState(minutes: number): SolarState {
+  const m = Math.max(SOLAR_TIME_MIN, Math.min(SOLAR_TIME_MAX, minutes));
+  const sunrise = 370; // ~06:10 AM
+  const sunset = 1105; // ~06:25 PM
+  const daySpan = sunset - sunrise;
+
+  const rawDayT = (m - sunrise) / daySpan;
+  const clampedDayT = Math.max(0, Math.min(1, rawDayT));
+
+  const maxElevRad = (76 * Math.PI) / 180;
+  const elevRad = rawDayT <= 0 || rawDayT >= 1 ? 0 : Math.sin(clampedDayT * Math.PI) * maxElevRad;
+  const elevationDeg = Math.round((elevRad * 180) / Math.PI);
+
+  const arcAngle = clampedDayT * Math.PI;
+  const horiz = Math.cos(elevRad);
+  const dirX = -Math.cos(arcAngle) * horiz; // East (-X) -> West (+X)
+  const dirZ = -Math.sin(arcAngle) * Math.max(0.24, horiz * 0.92); // Slight South (-Z) tropical arc
+  const dirY = Math.max(0.055, Math.sin(elevRad));
+
+  const len = Math.hypot(dirX, dirY, dirZ);
+  const ux = dirX / len;
+  const uy = dirY / len;
+  const uz = dirZ / len;
+
+  const radius = 34;
+  const azRad = Math.atan2(-ux, uz);
+  const azimuthDeg = Math.round(((azRad * 180) / Math.PI + 360) % 360);
+
+  const daylightFactor =
+    m <= sunrise - 20
+      ? 0
+      : m >= sunset + 20
+        ? 0
+        : m < sunrise + 40
+          ? (m - (sunrise - 20)) / 60
+          : m > sunset - 45
+            ? (sunset + 20 - m) / 65
+            : 1;
+
+  const morningWarmth = Math.exp(-Math.pow((m - 405) / 65, 2));
+  const eveningWarmth = Math.exp(-Math.pow((m - 1065) / 70, 2));
+  const warmthFactor = Math.min(1, Math.max(morningWarmth, eveningWarmth));
+
+  const eveningFactor =
+    m <= sunset - 55
+      ? 0
+      : m >= sunset + 20
+        ? 1
+        : Math.pow((m - (sunset - 55)) / 75, 1.4);
+
+  return {
+    minutes: m,
+    clockText: formatClockTime(m),
+    phase: getSolarPhase(m),
+    elevationDeg,
+    azimuthDeg,
+    sunPosition: [ux * radius, Math.max(1.8, uy * radius), uz * radius],
+    sunDirection: [ux, uy, uz],
+    daylightFactor: Math.max(0, Math.min(1, daylightFactor)),
+    warmthFactor,
+    eveningFactor: Math.max(0, Math.min(1, eveningFactor)),
+  };
+}
 
 export type CameraPresetId =
   | 'photo-match'
@@ -615,5 +732,9 @@ export const MODELING_ASSUMPTIONS: Array<{ area: string; note: string }> = [
   {
     area: 'Front V-Shaped Car Shed & Vehicle',
     note: 'An east-facing pitched V-shaped (gabled) corrugated sheet car shed with white scalloped gable bargeboard fascia sits in the front-left courtyard matching the reference photograph, sheltering a black Mahindra XUV 3XO compact SUV facing east.',
+  },
+  {
+    area: 'Orientation & Solar Simulation',
+    note: 'The front facade of the residence faces North (+Z), placing East at -X, South at -Z, and West at +X, marked by an in-scene courtyard compass rose. Solar elevation and azimuth track a realistic Kerala (~10.5° N) day arc from 05:30 AM dawn to 07:00 PM dusk.',
   },
 ];

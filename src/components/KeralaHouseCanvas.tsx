@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   CAMERA_PRESETS,
   CameraPresetId,
-  LightingPreset,
+  computeSolarState,
   LookTuning,
   RoofMode,
 } from '../data/floorPlan';
@@ -15,7 +15,7 @@ interface KeralaHouseCanvasProps {
   activePreset: CameraPresetId;
   presetNonce: number;
   roofMode: RoofMode;
-  lightingPreset: LightingPreset;
+  timeMinutes: number;
   tuning: LookTuning;
   selectedRoomId: string;
   onSelectRoom: (roomId: string) => void;
@@ -24,81 +24,29 @@ interface KeralaHouseCanvasProps {
 
 const _targetPos = new THREE.Vector3();
 const _targetLook = new THREE.Vector3();
-
-const ATMOSPHERE_CONFIG: Record<
-  LightingPreset,
-  {
-    skyHex: string;
-    fogNear: number;
-    fogFar: number;
-    hemiSky: string;
-    hemiGround: string;
-    hemiIntensity: number;
-    sunColor: string;
-    sunPos: [number, number, number];
-    sunBaseIntensity: number;
-    rimColor: string;
-    rimIntensity: number;
-    exposure: number;
-    interiorGlow: number;
-    glassEmissive: number;
-  }
-> = {
-  daylight: {
-    skyHex: '#dce6e5',
-    fogNear: 34,
-    fogFar: 92,
-    hemiSky: '#f0f7f6',
-    hemiGround: '#877d6d',
-    hemiIntensity: 0.95,
-    sunColor: '#fff8ec',
-    sunPos: [16, 26, 18],
-    sunBaseIntensity: 1.55,
-    rimColor: '#cfe5ea',
-    rimIntensity: 0.45,
-    exposure: 1.06,
-    interiorGlow: 0,
-    glassEmissive: 0.02,
-  },
-  golden: {
-    skyHex: '#e6d8c5',
-    fogNear: 30,
-    fogFar: 86,
-    hemiSky: '#ffebd2',
-    hemiGround: '#6e5742',
-    hemiIntensity: 0.78,
-    sunColor: '#ffbe73',
-    sunPos: [24, 9.5, 19],
-    sunBaseIntensity: 1.95,
-    rimColor: '#b7cedb',
-    rimIntensity: 0.35,
-    exposure: 1.02,
-    interiorGlow: 0.8,
-    glassEmissive: 0.25,
-  },
-  dusk: {
-    skyHex: '#182838',
-    fogNear: 24,
-    fogFar: 74,
-    hemiSky: '#436485',
-    hemiGround: '#1a1e24',
-    hemiIntensity: 0.55,
-    sunColor: '#8eb4d9',
-    sunPos: [-14, 18, 12],
-    sunBaseIntensity: 0.45,
-    rimColor: '#3e6282',
-    rimIntensity: 0.35,
-    exposure: 0.96,
-    interiorGlow: 6.5,
-    glassEmissive: 1.45,
-  },
-};
+const _zenithDay = new THREE.Color('#659ec7');
+const _zenithWarm = new THREE.Color('#4d6e91');
+const _zenithNight = new THREE.Color('#111c2b');
+const _horizonDay = new THREE.Color('#dae6e6');
+const _horizonWarm = new THREE.Color('#f2ba7e');
+const _horizonNight = new THREE.Color('#223247');
+const _hemiSkyDay = new THREE.Color('#f0f7f7');
+const _hemiSkyWarm = new THREE.Color('#ffdeb8');
+const _hemiSkyNight = new THREE.Color('#3c597a');
+const _hemiGndDay = new THREE.Color('#8a7e6e');
+const _hemiGndWarm = new THREE.Color('#6a4f3a');
+const _hemiGndNight = new THREE.Color('#161a20');
+const _sunNoon = new THREE.Color('#fff9ee');
+const _sunWarm = new THREE.Color('#ffac59');
+const _sunNight = new THREE.Color('#6b93bd');
+const _workColor = new THREE.Color();
+const _workHorizon = new THREE.Color();
 
 export const KeralaHouseCanvas: React.FC<KeralaHouseCanvasProps> = ({
   activePreset,
   presetNonce,
   roofMode,
-  lightingPreset,
+  timeMinutes,
   tuning,
   selectedRoomId,
   onSelectRoom,
@@ -108,7 +56,7 @@ export const KeralaHouseCanvas: React.FC<KeralaHouseCanvasProps> = ({
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const roofModeRef = useRef<RoofMode>(roofMode);
-  const lightingRef = useRef<LightingPreset>(lightingPreset);
+  const timeMinutesRef = useRef<number>(timeMinutes);
   const tuningRef = useRef<LookTuning>(tuning);
   const selectedRoomRef = useRef<string>(selectedRoomId);
   const hoveredRoomRef = useRef<string | null>(null);
@@ -124,10 +72,10 @@ export const KeralaHouseCanvas: React.FC<KeralaHouseCanvasProps> = ({
   }, [roofMode]);
 
   useEffect(() => {
-    lightingRef.current = lightingPreset;
+    timeMinutesRef.current = timeMinutes;
     applyVisualStateRef.current?.();
     requestRenderRef.current?.();
-  }, [lightingPreset]);
+  }, [timeMinutes]);
 
   useEffect(() => {
     tuningRef.current = tuning;
@@ -166,7 +114,7 @@ export const KeralaHouseCanvas: React.FC<KeralaHouseCanvasProps> = ({
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.06;
+      renderer.toneMappingExposure = 1.05;
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -188,17 +136,18 @@ export const KeralaHouseCanvas: React.FC<KeralaHouseCanvasProps> = ({
       renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
       const scene = new THREE.Scene();
-      const atmInit = ATMOSPHERE_CONFIG[lightingRef.current];
-      scene.background = new THREE.Color(atmInit.skyHex);
-      scene.fog = new THREE.Fog(atmInit.skyHex, atmInit.fogNear, atmInit.fogFar);
+      const solarInit = computeSolarState(timeMinutesRef.current);
+      scene.background = new THREE.Color('#dce6e5');
+      scene.fog = new THREE.Fog('#dce6e5', 34, 92);
 
       const pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.65;
       pmrem.dispose();
 
       // Perspective camera initialized at Photo Match View
       const initPreset = CAMERA_PRESETS.find((p) => p.id === activePreset) ?? CAMERA_PRESETS[0];
-      const camera = new THREE.PerspectiveCamera(initPreset.fov, width / height, 0.25, 160);
+      const camera = new THREE.PerspectiveCamera(initPreset.fov, width / height, 0.25, 180);
       camera.position.set(...initPreset.position);
 
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -210,26 +159,27 @@ export const KeralaHouseCanvas: React.FC<KeralaHouseCanvasProps> = ({
       controls.maxDistance = 48;
       controls.update();
 
-      // Lights
-      const hemiLight = new THREE.HemisphereLight(atmInit.hemiSky, atmInit.hemiGround, atmInit.hemiIntensity);
+      // Dynamic Solar & Ambient Lights
+      const hemiLight = new THREE.HemisphereLight('#f0f7f7', '#8a7e6e', 0.92);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight(atmInit.sunColor, atmInit.sunBaseIntensity);
-      sunLight.position.set(...atmInit.sunPos);
+      const sunLight = new THREE.DirectionalLight('#fff8ec', 1.65);
+      sunLight.position.set(...solarInit.sunPosition);
       sunLight.castShadow = !isSoftwareGl;
       sunLight.shadow.mapSize.set(2048, 2048);
       sunLight.shadow.camera.near = 1;
-      sunLight.shadow.camera.far = 70;
-      sunLight.shadow.camera.left = -20;
-      sunLight.shadow.camera.right = 20;
-      sunLight.shadow.camera.top = 18;
-      sunLight.shadow.camera.bottom = -18;
-      sunLight.shadow.bias = -0.0005;
-      sunLight.shadow.normalBias = 0.02;
+      sunLight.shadow.camera.far = 85;
+      sunLight.shadow.camera.left = -25;
+      sunLight.shadow.camera.right = 25;
+      sunLight.shadow.camera.top = 22;
+      sunLight.shadow.camera.bottom = -22;
+      sunLight.shadow.bias = -0.0004;
+      sunLight.shadow.normalBias = 0.024;
+      sunLight.shadow.radius = 2.4;
       scene.add(sunLight);
 
-      const rimLight = new THREE.DirectionalLight(atmInit.rimColor, atmInit.rimIntensity);
-      rimLight.position.set(-16, 12, -16);
+      const rimLight = new THREE.DirectionalLight('#cfe5ea', 0.42);
+      rimLight.position.set(-16, 12, 16);
       scene.add(rimLight);
 
       // Build the Kerala House 3D Scene
@@ -240,36 +190,60 @@ export const KeralaHouseCanvas: React.FC<KeralaHouseCanvasProps> = ({
         renderer.compile(scene, camera);
       }
 
-      // Sync material & atmosphere tuning immediately without rebuilding scene
+      // Sync continuous solar time, atmosphere, shadows & material tuning without rebuilding scene
       const applyVisualState = () => {
         const t = tuningRef.current;
-        const atm = ATMOSPHERE_CONFIG[lightingRef.current];
+        const solar = computeSolarState(timeMinutesRef.current);
+        const day = solar.daylightFactor;
+        const warm = solar.warmthFactor;
+        const eve = solar.eveningFactor;
 
-        scene.background = new THREE.Color(atm.skyHex);
+        // Sky dome zenith & horizon blend across Dawn -> Day -> Golden Hour -> Dusk
+        _workColor.copy(_zenithDay).lerp(_zenithWarm, warm * 0.72).lerp(_zenithNight, 1 - day);
+        house.skyDomeMat.uniforms.uZenithColor.value.copy(_workColor);
+
+        _workHorizon.copy(_horizonDay).lerp(_horizonWarm, warm * 0.85).lerp(_horizonNight, 1 - day);
+        house.skyDomeMat.uniforms.uHorizonColor.value.copy(_workHorizon);
+        house.skyDomeMat.uniforms.uSunDir.value.set(...solar.sunDirection);
+        house.skyDomeMat.uniforms.uSunDiscIntensity.value = Math.max(0.05, day * (1 - eve * 0.65));
+
+        if (scene.background instanceof THREE.Color) {
+          scene.background.copy(_workHorizon);
+        }
         if (scene.fog instanceof THREE.Fog) {
-          scene.fog.color.set(atm.skyHex);
-          scene.fog.near = atm.fogNear;
-          scene.fog.far = atm.fogFar;
+          scene.fog.color.copy(_workHorizon);
+          scene.fog.near = 28 + day * 10;
+          scene.fog.far = 72 + day * 24;
         }
 
-        hemiLight.color.set(atm.hemiSky);
-        hemiLight.groundColor.set(atm.hemiGround);
-        hemiLight.intensity = atm.hemiIntensity;
+        // Hemisphere sky/ground bounce
+        _workColor.copy(_hemiSkyDay).lerp(_hemiSkyWarm, warm * 0.85).lerp(_hemiSkyNight, 1 - day);
+        hemiLight.color.copy(_workColor);
+        _workColor.copy(_hemiGndDay).lerp(_hemiGndWarm, warm * 0.7).lerp(_hemiGndNight, 1 - day);
+        hemiLight.groundColor.copy(_workColor);
+        hemiLight.intensity = 0.42 + day * 0.56;
 
-        sunLight.color.set(atm.sunColor);
-        sunLight.position.set(...atm.sunPos);
-        sunLight.intensity = atm.sunBaseIntensity * t.sunlightIntensity;
+        // Directional Sun Light following North-facing Kerala solar arc
+        sunLight.position.set(...solar.sunPosition);
+        _workColor.copy(_sunNoon).lerp(_sunWarm, warm * 0.92).lerp(_sunNight, (1 - day) * 0.85);
+        sunLight.color.copy(_workColor);
+        house.skyDomeMat.uniforms.uSunColor.value.copy(_workColor);
+        const solarBase = (0.14 + day * 1.88 - warm * 0.14) * (1 - eve * 0.76);
+        sunLight.intensity = Math.max(0.08, solarBase) * t.sunlightIntensity;
 
-        rimLight.color.set(atm.rimColor);
-        rimLight.intensity = atm.rimIntensity;
+        // Soft opposing sky-fill bounce
+        rimLight.color.copy(_workHorizon);
+        rimLight.intensity = 0.24 + day * 0.22;
+        scene.environmentIntensity = 0.28 + day * 0.44;
 
-        renderer.toneMappingExposure = atm.exposure;
+        renderer.toneMappingExposure = 0.94 + day * 0.13;
 
-        // Interior warm spill in Golden Hour / Dusk
+        // Interior warm illumination rising naturally at Golden Hour & Dusk
         house.interiorGlowLights.forEach((pt) => {
-          pt.intensity = atm.interiorGlow;
+          pt.intensity = eve * 7.2 + warm * 0.85;
         });
-        house.windowGlassMat.emissiveIntensity = atm.glassEmissive;
+        house.windowGlassMat.emissiveIntensity = eve * 1.3 + warm * 0.18;
+        house.tubeLightMat.emissiveIntensity = 0.12 + eve * 2.2;
 
         // Look-tuning sliders
         house.wallMat.color.setRGB(

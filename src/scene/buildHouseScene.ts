@@ -9,6 +9,8 @@ import {
 } from '../data/floorPlan';
 import {
   createClayTileTextures,
+  createCompassRoseTexture,
+  createContactAoTexture,
   createFlatConcreteTextures,
   createFloorLabelTexture,
   createGraniteTextures,
@@ -30,11 +32,13 @@ export interface HouseSceneHandle {
   zonePlateMaterials: THREE.MeshStandardMaterial[];
   roomFloorMats: Map<string, THREE.MeshStandardMaterial>;
   roomOutlineLines: Map<string, THREE.LineLoop>;
-  // Tunable materials
+  // Tunable materials & solar sky
   wallMat: THREE.MeshStandardMaterial;
   clayTileMat: THREE.MeshStandardMaterial;
   timberMat: THREE.MeshStandardMaterial;
   windowGlassMat: THREE.MeshPhysicalMaterial;
+  tubeLightMat: THREE.MeshStandardMaterial;
+  skyDomeMat: THREE.ShaderMaterial;
   interiorGlowLights: THREE.PointLight[];
   // Cleanup
   dispose: () => void;
@@ -250,15 +254,65 @@ export function buildKeralaHouseScene(
 
   const windowGlassMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#1c2b30',
-      roughness: 0.12,
-      metalness: 0.15,
+      color: '#1b2d33',
+      roughness: 0.06,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      ior: 1.5,
       transparent: true,
-      opacity: 0.74,
+      opacity: 0.36,
       emissive: new THREE.Color('#ffbe6b'),
       emissiveIntensity: 0,
     }),
   );
+
+  // Atmospheric gradient Sky Dome with sun halo & solar disc
+  const skyDomeMat = trackMat(
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uZenithColor: { value: new THREE.Color('#70a8cc') },
+        uHorizonColor: { value: new THREE.Color('#dce6e5') },
+        uGroundBounceColor: { value: new THREE.Color('#8e8474') },
+        uSunDir: { value: new THREE.Vector3(-0.6, 0.7, -0.35).normalize() },
+        uSunColor: { value: new THREE.Color('#fff5dc') },
+        uSunDiscIntensity: { value: 1.0 },
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(worldPos.xyz);
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenithColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uGroundBounceColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uSunDiscIntensity;
+        varying vec3 vWorldDir;
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = dir.y;
+          vec3 sky = h >= 0.0
+            ? mix(uHorizonColor, uZenithColor, pow(clamp(h, 0.0, 1.0), 0.58))
+            : mix(uHorizonColor, uGroundBounceColor, clamp(-h * 3.5, 0.0, 1.0));
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          float halo = pow(sunDot, 12.0) * 0.35 * uSunDiscIntensity;
+          float core = smoothstep(0.9985, 0.9996, sunDot) * 2.2 * uSunDiscIntensity;
+          vec3 col = sky + uSunColor * (halo + core);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    }),
+  );
+  const skyDome = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(95, 32, 20)), skyDomeMat);
+  scene.add(skyDome);
 
   const roofObjects: THREE.Object3D[] = [];
   const roofMaterials: THREE.MeshStandardMaterial[] = [
@@ -295,6 +349,53 @@ export function buildKeralaHouseScene(
   ground.receiveShadow = true;
   scene.add(ground);
 
+  // Subtle Contact Ambient Occlusion decals under plinth, front steps, and Annex
+  const contactAoTex = trackTex(createContactAoTexture());
+  const addContactAo = (x: number, z: number, w: number, d: number, opacity = 0.5) => {
+    const ao = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(w, d)),
+      trackMat(
+        new THREE.MeshBasicMaterial({
+          map: contactAoTex,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        }),
+      ),
+    );
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.set(x, 0.008, z);
+    scene.add(ao);
+  };
+  addContactAo(-0.15, 0.25, 22.8, 15.2, 0.42);
+  addContactAo(1.35, 7.55, 2.7, 2.1, 0.48);
+  addContactAo(10.5, -2.3, 3.2, 3.6, 0.42);
+  addContactAo(-3.5, -9.2, 5.2, 3.3, 0.38);
+
+  // Architectural Courtyard Compass Rose (Front = North +Z)
+  const compassTex = trackTex(createCompassRoseTexture());
+  const compassGroup = new THREE.Group();
+  compassGroup.position.set(12.6, 0.024, 8.4);
+  compassGroup.rotation.y = Math.PI; // Maps canvas top (N) -> +Z (North), right (E) -> -X (East)
+  const compassDisc = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.7, 2.7)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        map: compassTex,
+        transparent: true,
+        roughness: 0.72,
+        metalness: 0.08,
+        depthWrite: false,
+      }),
+    ),
+  );
+  compassDisc.rotation.x = -Math.PI / 2;
+  compassDisc.receiveShadow = true;
+  compassGroup.add(compassDisc);
+  scene.add(compassGroup);
+
   // Subtle reddish laterite earth patch near front steps (as seen in site photo)
   const soilGeo = trackGeo(new THREE.CircleGeometry(2.6, 24));
   const soilMat = trackMat(
@@ -315,7 +416,7 @@ export function buildKeralaHouseScene(
 
   // Terracotta plant pots by steps & corner urn on right plinth ledge (from photo)
   const potMat = trackMat(new THREE.MeshStandardMaterial({ color: '#8f4731', roughness: 0.82 }));
-  const leafMat = trackMat(new THREE.MeshStandardMaterial({ color: '#2f5e2e', roughness: 0.78 }));
+  const leafMat = trackMat(new THREE.MeshStandardMaterial({ color: '#2f5e2e', roughness: 0.76 }));
 
   const addPottedPlant = (x: number, y: number, z: number, scale = 1, hasLeaves = true) => {
     const g = new THREE.Group();
@@ -324,9 +425,9 @@ export function buildKeralaHouseScene(
     pot.castShadow = true;
     g.add(pot);
     if (hasLeaves) {
-      for (let i = 0; i < 4; i++) {
-        const frond = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.14 * scale, 0)), leafMat);
-        frond.position.set(Math.sin(i * 1.6) * 0.1 * scale, 0.36 * scale + (i % 2) * 0.06, Math.cos(i * 1.6) * 0.1 * scale);
+      for (let i = 0; i < 5; i++) {
+        const frond = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.13 * scale, 0)), leafMat);
+        frond.position.set(Math.sin(i * 1.25) * 0.1 * scale, 0.35 * scale + (i % 2) * 0.06, Math.cos(i * 1.25) * 0.1 * scale);
         frond.castShadow = true;
         g.add(frond);
       }
@@ -337,19 +438,20 @@ export function buildKeralaHouseScene(
 
   addPottedPlant(0.15, 0, 7.65, 1.0, true); // left of steps
   addPottedPlant(2.35, 0, 7.05, 0.85, true); // right of steps
+  addPottedPlant(-5.2, 0, 7.35, 0.95, true); // by car shed front post
   addPottedPlant(10.12, PLINTH_H, 5.95, 1.15, false); // clay urn on east plinth corner
 
-  // Lush Kerala foliage clusters framing rear & sides (non-blocking)
+  // Lush Kerala foliage trees framing rear & sides
   const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: '#4a3a2f', roughness: 0.9 }));
   const canopyMats = [
-    trackMat(new THREE.MeshStandardMaterial({ color: '#2b5329', roughness: 0.86 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: '#396932', roughness: 0.84 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: '#244723', roughness: 0.88 })),
+    trackMat(new THREE.MeshStandardMaterial({ color: '#2b5329', roughness: 0.84 })),
+    trackMat(new THREE.MeshStandardMaterial({ color: '#396932', roughness: 0.82 })),
+    trackMat(new THREE.MeshStandardMaterial({ color: '#244723', roughness: 0.86 })),
   ];
 
   const treeCoords: Array<[number, number, number]> = [
     [-16.5, -6.5, 1.25],
-    [-15.0, 2.0, 1.1],
+    [-15.0, 2.0, 1.15],
     [-12.5, -13.5, 1.35],
     [-6.0, -15.0, 1.4],
     [1.5, -14.8, 1.35],
@@ -360,18 +462,19 @@ export function buildKeralaHouseScene(
 
   treeCoords.forEach(([tx, tz, sc], idx) => {
     const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16 * sc, 0.25 * sc, 4.6 * sc, 8)), trunkMat);
+    const trunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16 * sc, 0.26 * sc, 4.6 * sc, 8)), trunkMat);
     trunk.position.y = 2.3 * sc;
     trunk.castShadow = true;
     tree.add(trunk);
 
     const cMat = canopyMats[idx % canopyMats.length];
-    for (let b = 0; b < 4; b++) {
-      const ang = (b * Math.PI) / 2 + idx * 0.4;
-      const puff = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry((1.7 + (b % 2) * 0.4) * sc, 1)), cMat);
-      puff.position.set(Math.cos(ang) * 0.95 * sc, (4.3 + (b % 2) * 0.7) * sc, Math.sin(ang) * 0.95 * sc);
-      puff.scale.set(1.15, 0.82, 1.1);
+    for (let b = 0; b < 5; b++) {
+      const ang = (b * Math.PI * 2) / 5 + idx * 0.4;
+      const puff = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry((1.65 + (b % 2) * 0.4) * sc, 1)), cMat);
+      puff.position.set(Math.cos(ang) * 0.95 * sc, (4.3 + (b % 2) * 0.75) * sc, Math.sin(ang) * 0.95 * sc);
+      puff.scale.set(1.18, 0.82, 1.12);
       puff.castShadow = true;
+      puff.receiveShadow = true;
       tree.add(puff);
     }
     tree.position.set(tx, 0, tz);
@@ -617,12 +720,25 @@ export function buildKeralaHouseScene(
   scene.add(sePilaster);
 
   // Horizontal white fluorescent tube light fixture above front veranda (between Main Entrance & Big Room window)
-  const tubeLight = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.15, 0.06, 0.07)),
-    trackMat(new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#fff4dc', emissiveIntensity: 0.2 })),
+  const tubeLightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#fff4dc', emissiveIntensity: 0.15 }),
   );
+  const tubeLight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.15, 0.06, 0.07)), tubeLightMat);
   tubeLight.position.set(3.2, PLINTH_H + 2.48, 6.14);
   scene.add(tubeLight);
+
+  // Subtle hanging terracotta entrance wind-chime by Main Entrance (seen in site photo)
+  const chimeGroup = new THREE.Group();
+  const chimeCord = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.01, 0.01, 0.68, 6)), potMat);
+  chimeCord.position.y = 0.34;
+  chimeGroup.add(chimeCord);
+  for (let c = 0; c < 3; c++) {
+    const bell = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.045, 0.1, 8)), potMat);
+    bell.position.set(0, 0.1 + c * 0.16, 0);
+    chimeGroup.add(bell);
+  }
+  chimeGroup.position.set(0.25, PLINTH_H + 2.1, 6.24);
+  scene.add(chimeGroup);
 
   // --------------------------------------------------------------------------
   // 5. MAROON-MAHOGANY DOORS, GRILLED WINDOWS & INTERIOR FIXTURES
@@ -709,16 +825,17 @@ export function buildKeralaHouseScene(
       winGroup.add(mullion);
     }
 
-    // Horizontal security grill bars (as seen in the site photo!)
+    // Horizontal security grill bars (cast crisp sunlight grill shadows into rooms!)
     for (let g = 1; g <= 5; g++) {
       const gy = -winH / 2 + (winH * g) / 6;
-      const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(len - 0.08, 0.018, 0.018)), ironGrillMat);
+      const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(len - 0.08, 0.022, 0.022)), ironGrillMat);
       bar.position.set(0, gy, 0.04);
+      bar.castShadow = true;
       winGroup.add(bar);
     }
 
-    // Recessed glass pane
-    const glass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(len - 0.06, winH - 0.08, 0.025)), windowGlassMat);
+    // Recessed clear glass pane (lets sun rays pass cleanly while catching sky reflection)
+    const glass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(len - 0.06, winH - 0.08, 0.022)), windowGlassMat);
     winGroup.add(glass);
 
     scene.add(winGroup);
@@ -731,11 +848,14 @@ export function buildKeralaHouseScene(
   // Chimney
   const chimney = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 2.8, 0.65)), fixtureMat);
   chimney.position.set(-9.66, PLINTH_H + 1.4, -1.25);
+  chimney.castShadow = true;
   scene.add(chimney);
 
   // Gas Stove + 2 burners
   const stove = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.15, 0.85, 0.72)), porcelainMat);
   stove.position.set(-5.15, PLINTH_H + 0.425, 0.92);
+  stove.castShadow = true;
+  stove.receiveShadow = true;
   scene.add(stove);
   for (const bx of [-5.65, -4.65]) {
     const burner = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.2, 0.05, 16)), fixtureMat);
@@ -747,24 +867,29 @@ export function buildKeralaHouseScene(
   for (let r = 0; r < 6; r++) {
     const rung = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.72, 0.07, 0.12)), timberMat);
     rung.position.set(-3.2, PLINTH_H + 0.15 + r * 0.24, -1.1 + r * 0.22);
+    rung.castShadow = true;
     scene.add(rung);
   }
 
   // WC Basin (#7)
   const basin = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.18, 0.48, 18)), porcelainMat);
   basin.position.set(1.12, PLINTH_H + 0.24, -5.35);
+  basin.castShadow = true;
   scene.add(basin);
 
-  // Warm interior point lights (illuminated during Dusk preset)
+  // Warm interior point lights (illuminated gradually during Golden Hour & Dusk)
   const addInteriorLight = (x: number, z: number) => {
-    const pt = new THREE.PointLight('#ffaa4c', 0, 12, 1.7);
+    const pt = new THREE.PointLight('#ffaa4c', 0, 14, 1.65);
     pt.position.set(x, PLINTH_H + 2.2, z);
     scene.add(pt);
     interiorGlowLights.push(pt);
   };
   addInteriorLight(-0.2, 4.2); // Entrance Room
-  addInteriorLight(6.0, 3.8); // Big Room
+  addInteriorLight(6.0, 3.6); // Big Room
   addInteriorLight(-6.2, 4.2); // Bedroom
+  addInteriorLight(-2.4, -1.2); // Dining Area
+  addInteriorLight(0.7, -1.2); // Side Room
+  addInteriorLight(6.0, -4.6); // Back Room
 
   // --------------------------------------------------------------------------
   // 6. AUTHENTIC KERALA HIPPED CLAY-TILE ROOF, CARVED GABLE & CONTEXT SHEDS
@@ -828,16 +953,31 @@ export function buildKeralaHouseScene(
   soffitMesh.castShadow = false;
   roofGroup.add(soffitMesh);
 
-  // Sculpted ridge & hip cap tiles along top ridge + 4 diagonal hips
+  // Sculpted segmented clay ridge & hip cap tiles along top ridge + 4 diagonal hips
   const addRidgeBeam = (p1: THREE.Vector3, p2: THREE.Vector3, radius = 0.13) => {
     const dir = new THREE.Vector3().subVectors(p2, p1);
     const len = dir.length();
     const beam = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(radius * 0.85, radius, len, 8)), ridgeCapMat);
     beam.position.copy(p1).addScaledVector(dir, 0.5);
     beam.position.y += 0.06;
-    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
     beam.castShadow = true;
     roofGroup.add(beam);
+
+    // Subtle overlapping half-round clay ridge collar joints
+    const unitDir = dir.clone().normalize();
+    const step = 0.42;
+    const count = Math.floor(len / step);
+    for (let i = 1; i < count; i++) {
+      const collar = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(radius * 1.12, radius * 1.12, 0.07, 8)),
+        ridgeCapMat,
+      );
+      collar.position.copy(p1).addScaledVector(unitDir, i * step);
+      collar.position.y += 0.07;
+      collar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unitDir);
+      roofGroup.add(collar);
+    }
   };
   addRidgeBeam(rW, rE, 0.15);
   addRidgeBeam(sw, rW, 0.12);
@@ -889,7 +1029,7 @@ export function buildKeralaHouseScene(
   roofGroup.add(gableRoof);
   addRidgeBeam(gPeakB, gPeakF, 0.11);
 
-  // Carved white wooden gable triangle & scalloped bargeboard (Mukhappu)
+  // Carved white wooden gable triangle & openwork Kerala fretwork (Mukhappu)
   const gableShape = new THREE.Shape();
   gableShape.moveTo(gx0 + 0.06, gEaveY);
   gableShape.lineTo(gxMid, gPeakY - 0.05);
@@ -897,19 +1037,31 @@ export function buildKeralaHouseScene(
   gableShape.closePath();
 
   const gablePanel = new THREE.Mesh(
-    trackGeo(new THREE.ExtrudeGeometry(gableShape, { depth: 0.06, bevelEnabled: false })),
+    trackGeo(new THREE.ExtrudeGeometry(gableShape, { depth: 0.05, bevelEnabled: false })),
     gableOrnamentMat,
   );
   gablePanel.position.set(0, 0, gzFront - 0.12);
   gablePanel.castShadow = true;
   roofGroup.add(gablePanel);
 
+  // Traditional carved openwork vertical struts & finial on front mukhappu
+  for (let s = -3; s <= 3; s++) {
+    const sx = gxMid + s * 0.34;
+    const maxH = (1 - Math.abs(s) / 4.2) * (gPeakY - gEaveY - 0.12);
+    const strut = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.05, Math.max(0.18, maxH), 0.04)), soffitTimberMat);
+    strut.position.set(sx, gEaveY + maxH / 2 + 0.03, gzFront - 0.05);
+    roofGroup.add(strut);
+  }
+  const apexFinial = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.07, 0.24, 6)), gableOrnamentMat);
+  apexFinial.position.set(gxMid, gPeakY + 0.12, gzFront - 0.04);
+  roofGroup.add(apexFinial);
+
   // Decorative scalloped bargeboard teeth & finial drop on front gable
-  for (let i = -4; i <= 4; i++) {
-    const t = i / 4;
-    const bx = gxMid + t * 1.38;
-    const by = gPeakY - Math.abs(t) * (gPeakY - gEaveY) - 0.09;
-    const drop = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.06, 0.18, 4)), gableOrnamentMat);
+  for (let i = -5; i <= 5; i++) {
+    const t = i / 5;
+    const bx = gxMid + t * 1.42;
+    const by = gPeakY - Math.abs(t) * (gPeakY - gEaveY) - 0.08;
+    const drop = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.055, 0.16, 4)), gableOrnamentMat);
     drop.rotation.x = Math.PI;
     drop.position.set(bx, by, gzFront + 0.01);
     roofGroup.add(drop);
@@ -1225,6 +1377,37 @@ export function buildKeralaHouseScene(
   }
 
   scene.add(suvGroup);
+  addContactAo(csXMid + 0.35, csZMid + 0.1, 4.4, 2.4, 0.55);
+
+  // Compact Scooter parked beside the XUV 3XO near the NE car shed post (seen in site photo)
+  const scooterGroup = new THREE.Group();
+  scooterGroup.position.set(csX1 - 1.25, 0, csZ0 + 0.95);
+  scooterGroup.rotation.y = Math.PI / 2 - 0.12;
+  const scootBodyMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.42, metalness: 0.45 }));
+  const scootDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 0.12, 1.15)), scootBodyMat);
+  scootDeck.position.set(0, 0.28, 0);
+  scootDeck.castShadow = true;
+  scooterGroup.add(scootDeck);
+  const scootApron = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.34, 0.58, 0.2)), scootBodyMat);
+  scootApron.position.set(0, 0.62, 0.42);
+  scootApron.rotation.x = -0.18;
+  scootApron.castShadow = true;
+  scooterGroup.add(scootApron);
+  const scootSeat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.3, 0.14, 0.65)), tireMat);
+  scootSeat.position.set(0, 0.68, -0.22);
+  scooterGroup.add(scootSeat);
+  const scootHandle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 8)), alloyMat);
+  scootHandle.rotation.z = Math.PI / 2;
+  scootHandle.position.set(0, 0.96, 0.36);
+  scooterGroup.add(scootHandle);
+  for (const wz of [-0.46, 0.46]) {
+    const sw = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.11, 14)), tireMat);
+    sw.rotation.z = Math.PI / 2;
+    sw.position.set(0, 0.18, wz);
+    sw.castShadow = true;
+    scooterGroup.add(sw);
+  }
+  scene.add(scooterGroup);
 
   // --------------------------------------------------------------------------
   // 7. CLICKABLE ROOM FLOORS, ZONE PLATES, FLOOR LABELS & R3 CALLOUT DISCS
@@ -1372,6 +1555,8 @@ export function buildKeralaHouseScene(
     clayTileMat,
     timberMat,
     windowGlassMat,
+    tubeLightMat,
+    skyDomeMat,
     interiorGlowLights,
     dispose: () => {
       disposables.forEach((d) => d.dispose());

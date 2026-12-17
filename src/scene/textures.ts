@@ -71,43 +71,45 @@ export function createClayTileTextures(maxAniso: number): PbrTextureSet {
       const gBase = Math.round(54 + n * 16 + (moss > 0.75 ? 10 : 0));
       const bBase = Math.round(44 + n * 12 - (moss > 0.7 ? 8 : 0));
 
-      // Color gradient across curved Mangalore tile rib
+      // Richer double-rib Mangalore clay tile profile
       const grad = ctx.createLinearGradient(x, y, x + tileW, y);
-      grad.addColorStop(0, `rgb(${Math.max(20, rBase - 34)}, ${Math.max(15, gBase - 22)}, ${Math.max(15, bBase - 18)})`);
-      grad.addColorStop(0.28, `rgb(${rBase + 14}, ${gBase + 8}, ${bBase + 6})`);
-      grad.addColorStop(0.55, `rgb(${rBase}, ${gBase}, ${bBase})`);
-      grad.addColorStop(0.84, `rgb(${Math.max(20, rBase - 22)}, ${Math.max(15, gBase - 14)}, ${Math.max(15, bBase - 12)})`);
-      grad.addColorStop(1, `rgb(${Math.max(15, rBase - 42)}, ${Math.max(12, gBase - 28)}, ${Math.max(12, bBase - 22)})`);
+      grad.addColorStop(0, `rgb(${Math.max(18, rBase - 38)}, ${Math.max(14, gBase - 24)}, ${Math.max(14, bBase - 20)})`);
+      grad.addColorStop(0.24, `rgb(${rBase + 18}, ${gBase + 10}, ${bBase + 8})`);
+      grad.addColorStop(0.46, `rgb(${rBase - 10}, ${gBase - 6}, ${bBase - 5})`);
+      grad.addColorStop(0.68, `rgb(${rBase + 12}, ${gBase + 7}, ${bBase + 5})`);
+      grad.addColorStop(0.88, `rgb(${Math.max(20, rBase - 24)}, ${Math.max(15, gBase - 15)}, ${Math.max(15, bBase - 13)})`);
+      grad.addColorStop(1, `rgb(${Math.max(14, rBase - 46)}, ${Math.max(11, gBase - 30)}, ${Math.max(11, bBase - 24)})`);
 
       ctx.fillStyle = grad;
       ctx.fillRect(x, y, tileW, tileH);
 
       // Horizontal overlapping lap shadow at bottom of each tile row
-      const lapGrad = ctx.createLinearGradient(x, y + tileH - 10, x, y + tileH);
+      const lapGrad = ctx.createLinearGradient(x, y + tileH - 12, x, y + tileH);
       lapGrad.addColorStop(0, 'rgba(18, 10, 8, 0)');
-      lapGrad.addColorStop(1, 'rgba(14, 8, 6, 0.72)');
+      lapGrad.addColorStop(1, 'rgba(12, 7, 5, 0.78)');
       ctx.fillStyle = lapGrad;
-      ctx.fillRect(x, y + tileH - 10, tileW, 10);
+      ctx.fillRect(x, y + tileH - 12, tileW, 12);
 
       // Subtle lichen / dark rain weathering streak
-      if (moss > 0.65) {
-        ctx.fillStyle = `rgba(38, 44, 30, ${0.18 + (moss - 0.65) * 0.6})`;
-        ctx.fillRect(x + 2, y + 4, tileW * 0.55, tileH - 6);
+      if (moss > 0.62) {
+        ctx.fillStyle = `rgba(36, 44, 28, ${0.2 + (moss - 0.62) * 0.65})`;
+        ctx.fillRect(x + 2, y + 3, tileW * 0.58, tileH - 5);
       }
 
-      // Bump height profile (rib crest + lap step)
+      // Bump height profile (double-rib crest + lap step)
       const bGrad = bCtx.createLinearGradient(x, y, x + tileW, y);
-      bGrad.addColorStop(0, '#2a2a2a');
-      bGrad.addColorStop(0.32, '#f0f0f0');
-      bGrad.addColorStop(0.65, '#b8b8b8');
-      bGrad.addColorStop(1, '#1e1e1e');
+      bGrad.addColorStop(0, '#242424');
+      bGrad.addColorStop(0.28, '#f4f4f4');
+      bGrad.addColorStop(0.48, '#8a8a8a');
+      bGrad.addColorStop(0.7, '#d8d8d8');
+      bGrad.addColorStop(1, '#1a1a1a');
       bCtx.fillStyle = bGrad;
-      bCtx.fillRect(x, y, tileW, tileH - 4);
-      bCtx.fillStyle = '#181818';
-      bCtx.fillRect(x, y + tileH - 5, tileW, 5);
+      bCtx.fillRect(x, y, tileW, tileH - 5);
+      bCtx.fillStyle = '#141414';
+      bCtx.fillRect(x, y + tileH - 6, tileW, 6);
 
-      // Roughness variation
-      const rVal = Math.round(195 + n * 42);
+      // Roughness variation (moss pockets slightly higher roughness, baked rib slightly smoother)
+      const rVal = Math.round(184 + n * 48);
       rCtx.fillStyle = `rgb(${rVal}, ${rVal}, ${rVal})`;
       rCtx.fillRect(x, y, tileW, tileH);
     }
@@ -121,7 +123,7 @@ export function createClayTileTextures(maxAniso: number): PbrTextureSet {
 }
 
 /**
- * Aged Kerala lime-plaster wall with subtle trowel grain and light surface patina
+ * Aged Kerala lime-plaster wall over laterite masonry with subtle monsoon rain patina
  */
 export function createPlasterTextures(maxAniso: number): PbrTextureSet {
   const size = 256;
@@ -135,35 +137,53 @@ export function createPlasterTextures(maxAniso: number): PbrTextureSet {
   const bCtx = cBump.getContext('2d')!;
   const rCtx = cRough.getContext('2d')!;
 
-  ctx.fillStyle = '#f2efe8';
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
+  baseGrad.addColorStop(0, '#eae6de'); // subtle eave shadow band
+  baseGrad.addColorStop(0.18, '#f3f0e9');
+  baseGrad.addColorStop(0.84, '#f0ede5');
+  baseGrad.addColorStop(1, '#e1dbd0'); // subtle base damp patina
+  ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
+
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, size, size);
   rCtx.fillStyle = '#e0e0e0';
   rCtx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 1800; i++) {
+  // Subtle vertical rain-weathering streaks
+  for (let s = 0; s < 38; s++) {
+    const sx = hash2(s, 71) * size;
+    const sw = 1.5 + hash2(s, 72) * 4;
+    const sh = 35 + hash2(s, 73) * 140;
+    const sg = ctx.createLinearGradient(sx, 0, sx, sh);
+    sg.addColorStop(0, 'rgba(95, 88, 76, 0.09)');
+    sg.addColorStop(1, 'rgba(95, 88, 76, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx, 0, sw, sh);
+  }
+
+  for (let i = 0; i < 2000; i++) {
     const x = hash2(i, 1) * size;
     const y = hash2(i, 2) * size;
     const r = 1 + hash2(i, 3) * 5;
     const shade = hash2(i, 4);
 
-    ctx.fillStyle = shade > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(130,122,110,0.05)';
+    ctx.fillStyle = shade > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(130,120,106,0.06)';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
-    const bV = Math.round(115 + shade * 28);
-    bCtx.fillStyle = `rgba(${bV},${bV},${bV},0.35)`;
+    const bV = Math.round(112 + shade * 32);
+    bCtx.fillStyle = `rgba(${bV},${bV},${bV},0.38)`;
     bCtx.beginPath();
     bCtx.arc(x, y, r * 0.7, 0, Math.PI * 2);
     bCtx.fill();
   }
 
   return {
-    map: finalizeTexture(cMap, true, 3, 2, maxAniso),
-    bumpMap: finalizeTexture(cBump, false, 3, 2, maxAniso),
-    roughnessMap: finalizeTexture(cRough, false, 3, 2, maxAniso),
+    map: finalizeTexture(cMap, true, 3, 1, maxAniso),
+    bumpMap: finalizeTexture(cBump, false, 3, 1, maxAniso),
+    roughnessMap: finalizeTexture(cRough, false, 3, 1, maxAniso),
   };
 }
 
@@ -429,7 +449,7 @@ export function createGravelGroundTextures(maxAniso: number): PbrTextureSet {
 }
 
 /**
- * Interior Kerala tile/oxide flooring
+ * Interior traditional Kerala cement-terracotta mosaic tile flooring
  */
 export function createInteriorFloorTexture(maxAniso: number): THREE.CanvasTexture {
   const size = 256;
@@ -438,12 +458,28 @@ export function createInteriorFloorTexture(maxAniso: number): THREE.CanvasTextur
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#e5ded2';
+  ctx.fillStyle = '#dfd5c5';
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = 'rgba(92, 84, 74, 0.18)';
-  ctx.lineWidth = 2;
   const step = 64;
+  for (let gy = 0; gy < 4; gy++) {
+    for (let gx = 0; gx < 4; gx++) {
+      const n = hash2(gx + 3, gy + 9);
+      const tone = Math.round(218 + n * 14);
+      ctx.fillStyle = `rgb(${tone}, ${tone - 10}, ${tone - 22})`;
+      ctx.fillRect(gx * step + 2, gy * step + 2, step - 4, step - 4);
+      // Subtle warm mosaic fleck
+      for (let k = 0; k < 18; k++) {
+        const fx = gx * step + 4 + hash2(gx * 20 + k, gy) * (step - 8);
+        const fy = gy * step + 4 + hash2(gx, gy * 20 + k) * (step - 8);
+        ctx.fillStyle = k % 3 === 0 ? 'rgba(138, 86, 62, 0.14)' : 'rgba(90, 82, 72, 0.11)';
+        ctx.fillRect(fx, fy, 2, 2);
+      }
+    }
+  }
+
+  ctx.strokeStyle = 'rgba(84, 74, 64, 0.28)';
+  ctx.lineWidth = 2;
   for (let i = 0; i <= size; i += step) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
@@ -548,5 +584,117 @@ export function createRevisionDiscTexture(num: number): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Architectural courtyard compass rose showing Front = North (+Z)
+ */
+export function createCompassRoseTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const c = size / 2;
+
+  ctx.clearRect(0, 0, size, size);
+
+  // Subtle slate medallion ring
+  ctx.beginPath();
+  ctx.arc(c, c, 212, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0e5774';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(c, c, 192, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(14, 87, 116, 0.35)';
+  ctx.stroke();
+
+  // Degree tick marks
+  for (let a = 0; a < 360; a += 15) {
+    const rad = (a * Math.PI) / 180;
+    const r0 = a % 90 === 0 ? 156 : a % 45 === 0 ? 168 : 178;
+    ctx.beginPath();
+    ctx.moveTo(c + Math.sin(rad) * r0, c - Math.cos(rad) * r0);
+    ctx.lineTo(c + Math.sin(rad) * 190, c - Math.cos(rad) * 190);
+    ctx.lineWidth = a % 90 === 0 ? 4 : 2;
+    ctx.strokeStyle = a === 0 ? '#b45309' : '#0e5774';
+    ctx.stroke();
+  }
+
+  // North arrow blade (pointing UP on canvas = +Z North in world after group rotation)
+  ctx.beginPath();
+  ctx.moveTo(c, c - 146);
+  ctx.lineTo(c + 28, c + 12);
+  ctx.lineTo(c, c - 14);
+  ctx.closePath();
+  ctx.fillStyle = '#0e5774';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(c, c - 146);
+  ctx.lineTo(c - 28, c + 12);
+  ctx.lineTo(c, c - 14);
+  ctx.closePath();
+  ctx.fillStyle = '#14b8a6';
+  ctx.fill();
+
+  // South tail
+  ctx.beginPath();
+  ctx.moveTo(c, c + 126);
+  ctx.lineTo(c + 18, c + 10);
+  ctx.lineTo(c, c - 14);
+  ctx.lineTo(c - 18, c + 10);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+  ctx.fill();
+
+  // Cardinal labels
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = '#b45309';
+  ctx.fillText('N', c, c - 172);
+
+  ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = '#0f172a';
+  ctx.fillText('E', c + 170, c);
+  ctx.fillText('S', c, c + 170);
+  ctx.fillText('W', c - 170, c);
+
+  ctx.font = '700 18px "Noto Sans", sans-serif';
+  ctx.fillStyle = '#0e5774';
+  ctx.fillText('FRONT (+Z)', c, c + 64);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Soft contact ambient-occlusion texture for grounding plinths, steps, and SUV
+ */
+export function createContactAoTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.12, size / 2, size / 2, size * 0.5);
+  grad.addColorStop(0, 'rgba(16, 14, 12, 0.58)');
+  grad.addColorStop(0.55, 'rgba(18, 16, 14, 0.28)');
+  grad.addColorStop(1, 'rgba(18, 16, 14, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
   return tex;
 }
