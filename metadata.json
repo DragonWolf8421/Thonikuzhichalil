@@ -1,0 +1,6 @@
+{
+  "name": "Ground Floor Plan R3 — Isometric Viewer",
+  "description": "Interactive 3D isometric architectural floor plan viewer with roof material zoning, lift/hide roof controls, room inspection, and Revision R3 schedule.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
